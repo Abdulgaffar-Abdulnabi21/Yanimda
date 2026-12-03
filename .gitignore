@@ -1,0 +1,42 @@
+# Backend
+backend/.venv/
+backend/.env
+backend/__pycache__/
+backend/**/*.pyc
+
+# Python
+*.pyc
+__pycache__/
+
+# IDE
+.vscode/
+.idea/
+# Yanimda: gizli bilgileri ve uretilen dosyalari izleme
+**/.env
+**/.env.*
+!**/.env.example
+**/.venv/
+**/__pycache__/
+**/*.pyc
+**/.dart_tool/
+**/build/
+**/.gradle/
+**/.idea/
+**/local.properties
+**/key.properties
+**/*.jks
+**/*.keystore
+**/*.apk
+**/*.aab
+**/*.zip
+**/*.bak
+**/*.bak_*
+care_v*_backup_*/
+care_v*_package/
+wellness*_backup_*/
+wellness*_package/
+kayit_paketi_yedek_*/
+yanimda_care_v1/
+yanimda_api_baglanti_duzeltmesi/
+yanimda_kayit_paketi/
+Yanimda_Bakim_01/

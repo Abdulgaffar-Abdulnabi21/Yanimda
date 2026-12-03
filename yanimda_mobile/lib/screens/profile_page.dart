@@ -1,0 +1,299 @@
+import 'package:flutter/material.dart';
+
+import 'care_center_page.dart';
+
+import '../models/profile_models.dart';
+import '../services/profile_service.dart';
+import '../services/session_service.dart';
+
+class ProfilePage extends StatefulWidget {
+  final VoidCallback onLogout;
+
+  const ProfilePage({super.key, required this.onLogout});
+
+  @override
+  State<ProfilePage> createState() => _ProfilePageState();
+}
+
+class _ProfilePageState extends State<ProfilePage> {
+  final ProfileService _profileService = ProfileService();
+  final SessionService _sessionService = SessionService();
+
+  final TextEditingController _phoneController = TextEditingController();
+
+  UserAccount? _account;
+  DateTime? _birthDate;
+
+  bool _isLoading = true;
+  bool _isSaving = false;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  @override
+  void dispose() {
+    _phoneController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _load() async {
+    setState(() {
+      _isLoading = true;
+      _error = null;
+    });
+
+    try {
+      final account = await _profileService.getAccount();
+      final profile = await _profileService.getProfile();
+
+      if (!mounted) return;
+
+      setState(() {
+        _account = account;
+        _birthDate = profile?.birthDate;
+        _phoneController.text = profile?.phone ?? '';
+        _isLoading = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+
+      setState(() {
+        _error = 'Profil bilgileri alınamadı.';
+        _isLoading = false;
+      });
+    }
+  }
+
+  String _formatDate(DateTime? date) {
+    if (date == null) {
+      return 'Seçilmedi';
+    }
+
+    final day = date.day.toString().padLeft(2, '0');
+    final month = date.month.toString().padLeft(2, '0');
+
+    return '$day.$month.${date.year}';
+  }
+
+  Future<void> _pickBirthDate() async {
+    final selected = await showDatePicker(
+      context: context,
+      initialDate: _birthDate ?? DateTime(1955),
+      firstDate: DateTime(1900),
+      lastDate: DateTime.now(),
+    );
+
+    if (selected == null) return;
+
+    setState(() {
+      _birthDate = selected;
+    });
+  }
+
+  Future<void> _save() async {
+    setState(() {
+      _isSaving = true;
+    });
+
+    try {
+      await _profileService.saveProfile(
+        birthDate: _birthDate,
+        phone: _phoneController.text.trim().isEmpty
+            ? null
+            : _phoneController.text.trim(),
+      );
+
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('Profil güncellendi.')));
+    } catch (e) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Profil güncellenemedi.')));
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isSaving = false;
+        });
+      }
+    }
+  }
+
+  Future<void> _logout() async {
+    await _sessionService.logout();
+
+    if (!mounted) return;
+
+    widget.onLogout();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_isLoading) {
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    }
+
+    if (_error != null || _account == null) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('Profil')),
+        body: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(Icons.error_outline, size: 56),
+                const SizedBox(height: 16),
+                Text(
+                  _error ?? 'Profil bilgileri alınamadı.',
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 16),
+                FilledButton.icon(
+                  onPressed: _load,
+                  icon: const Icon(Icons.refresh),
+                  label: const Text('Tekrar Dene'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Scaffold(
+      appBar: AppBar(title: const Text('Profil')),
+      body: RefreshIndicator(
+        onRefresh: _load,
+        child: ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.all(20),
+          children: [
+            const CircleAvatar(radius: 42, child: Icon(Icons.person, size: 46)),
+
+            const SizedBox(height: 20),
+
+            Text(
+              _account!.fullName,
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.headlineSmall
+                  ?.copyWith(fontWeight: FontWeight.bold),
+            ),
+
+            const SizedBox(height: 4),
+
+            Text(
+              _account!.email,
+              textAlign: TextAlign.center,
+              style: TextStyle(color: Colors.grey.shade700),
+            ),
+
+            const SizedBox(height: 14),
+            Card(
+              child: ListTile(
+                leading: const Icon(Icons.people_outline, size: 30),
+                title: const Text('YakÄ±nlar ve GÃ¼venlik'),
+                subtitle: const Text('Davetler, durum bildirimleri ve yardÄ±m'),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const CareCenterPage(),
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 14),
+            const SizedBox(height: 32),
+
+            InputDecorator(
+              decoration: const InputDecoration(
+                labelText: 'Ad Soyad',
+                border: OutlineInputBorder(),
+                prefixIcon: Icon(Icons.person_outline),
+              ),
+              child: Text(_account!.fullName),
+            ),
+
+            const SizedBox(height: 14),
+
+            InputDecorator(
+              decoration: const InputDecoration(
+                labelText: 'E-posta',
+                border: OutlineInputBorder(),
+                prefixIcon: Icon(Icons.email_outlined),
+              ),
+              child: Text(_account!.email),
+            ),
+
+            const SizedBox(height: 14),
+
+            TextField(
+              controller: _phoneController,
+              keyboardType: TextInputType.phone,
+              decoration: const InputDecoration(
+                labelText: 'Telefon',
+                hintText: 'Örn. 05xx xxx xx xx',
+                border: OutlineInputBorder(),
+                prefixIcon: Icon(Icons.phone_outlined),
+              ),
+            ),
+
+            const SizedBox(height: 14),
+
+            Card(
+              child: ListTile(
+                leading: const Icon(Icons.cake_outlined),
+                title: const Text('Doğum tarihi'),
+                subtitle: Text(_formatDate(_birthDate)),
+                trailing: IconButton(
+                  tooltip: 'Tarih seç',
+                  onPressed: _pickBirthDate,
+                  icon: const Icon(Icons.calendar_month),
+                ),
+              ),
+            ),
+
+            const SizedBox(height: 24),
+
+            SizedBox(
+              height: 52,
+              child: FilledButton.icon(
+                onPressed: _isSaving ? null : _save,
+                icon: _isSaving
+                    ? const SizedBox.shrink()
+                    : const Icon(Icons.save_outlined),
+                label: _isSaving
+                    ? const SizedBox(
+                        width: 24,
+                        height: 24,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Text('Profili Kaydet'),
+              ),
+            ),
+
+            const SizedBox(height: 14),
+
+            SizedBox(
+              height: 52,
+              child: OutlinedButton.icon(
+                onPressed: _logout,
+                icon: const Icon(Icons.logout),
+                label: const Text('Çıkış Yap'),
+              ),
+            ),
+
+            const SizedBox(height: 80),
+          ],
+        ),
+      ),
+    );
+  }
+}
