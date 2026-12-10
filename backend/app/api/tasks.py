@@ -291,6 +291,7 @@ def task_today_action(
     if payload.status not in {
         "completed",
         "skipped",
+        "pending",
     }:
         raise HTTPException(
             status_code=422,
@@ -330,6 +331,8 @@ def task_today_action(
     )
 
     if log is None:
+        if payload.status == 'pending':
+            raise HTTPException(status_code=409, detail='Geri alınacak görev kaydı bulunamadı.')
         log = TaskLog(
             user_id=current_user.id,
             task_id=task.id,
@@ -341,8 +344,10 @@ def task_today_action(
 
         db.add(log)
     else:
+        if log.status != 'pending' and payload.status != 'pending':
+            raise HTTPException(status_code=409, detail='Görev zaten işaretlendi. Önce geri alın.')
         log.status = payload.status
-        log.action_at = now
+        log.action_at = None if payload.status == "pending" else now
         log.note = payload.note
 
     db.commit()

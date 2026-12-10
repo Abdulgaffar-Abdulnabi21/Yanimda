@@ -11,7 +11,7 @@ class MedicationLogCreate(BaseModel):
 
 
 class MedicationLogStatusUpdate(BaseModel):
-    status: Literal["taken", "skipped"]
+    status: Literal["taken", "skipped", "pending"]
     note: str | None = Field(
         default=None,
         max_length=255,

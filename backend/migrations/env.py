@@ -7,6 +7,7 @@ from app.db.session import engine
 
 from app.models.user import User
 from app.models.auth_rate_bucket import AuthRateBucket
+from app.models.account_code import AccountCode
 from app.models.profile import UserProfile
 from app.models.medication import Medication
 from app.models.medication_schedule import MedicationSchedule

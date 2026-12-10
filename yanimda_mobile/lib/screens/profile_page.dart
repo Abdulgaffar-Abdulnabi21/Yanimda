@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
 
 import 'care_center_page.dart';
+import 'accessibility_settings_page.dart';
+import 'account_security_page.dart';
+import 'email_code_page.dart';
+import '../services/account_service.dart';
 
 import '../models/profile_models.dart';
 import '../services/profile_service.dart';
@@ -127,11 +131,48 @@ class _ProfilePageState extends State<ProfilePage> {
   }
 
   Future<void> _logout() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Çıkış yapmak istiyor musunuz?'),
+        content: const Text(
+          'Bu cihazdaki oturumunuz kapatılacak. '
+          'Diğer cihazlarda açık oturumlar varsa, '
+          'onlardan ayrıca çıkış yapmanız gerekebilir.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Vazgeç'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('Çıkış Yap'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+
     await _sessionService.logout();
-
     if (!mounted) return;
-
     widget.onLogout();
+  }
+
+  Widget _accessibilityCard(BuildContext context) {
+    return Card(
+      child: ListTile(
+        leading: const Icon(Icons.accessibility_new),
+        title: const Text('Görünüm ve Erişilebilirlik'),
+        subtitle: const Text('Yazılar, kontrast ve kolay kullanım'),
+        trailing: const Icon(Icons.chevron_right),
+        onTap: () => Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (_) => const AccessibilitySettingsPage(),
+          ),
+        ),
+      ),
+    );
   }
 
   @override
@@ -143,27 +184,27 @@ class _ProfilePageState extends State<ProfilePage> {
     if (_error != null || _account == null) {
       return Scaffold(
         appBar: AppBar(title: const Text('Profil')),
-        body: Center(
-          child: Padding(
-            padding: const EdgeInsets.all(24),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Icon(Icons.error_outline, size: 56),
-                const SizedBox(height: 16),
-                Text(
-                  _error ?? 'Profil bilgileri alınamadı.',
-                  textAlign: TextAlign.center,
-                ),
-                const SizedBox(height: 16),
-                FilledButton.icon(
-                  onPressed: _load,
-                  icon: const Icon(Icons.refresh),
-                  label: const Text('Tekrar Dene'),
-                ),
-              ],
+        body: ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.all(24),
+          children: [
+            const SizedBox(height: 32),
+            const Icon(Icons.error_outline, size: 56),
+            const SizedBox(height: 16),
+            Text(
+              _error ?? 'Profil bilgileri alınamadı.',
+              textAlign: TextAlign.center,
             ),
-          ),
+            const SizedBox(height: 16),
+            FilledButton.icon(
+              onPressed: _load,
+              icon: const Icon(Icons.refresh),
+              label: const Text('Tekrar Dene'),
+            ),
+            const SizedBox(height: 24),
+            // Accessibility must remain reachable without an API connection.
+            _accessibilityCard(context),
+          ],
         ),
       );
     }
@@ -192,25 +233,115 @@ class _ProfilePageState extends State<ProfilePage> {
             Text(
               _account!.email,
               textAlign: TextAlign.center,
-              style: TextStyle(color: Colors.grey.shade700),
+              style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
             ),
 
-            const SizedBox(height: 14),
+            const SizedBox(height: 20),
+            _accessibilityCard(context),
+            const SizedBox(height: 12),
             Card(
-              child: ListTile(
-                leading: const Icon(Icons.people_outline, size: 30),
-                title: const Text('YakÄ±nlar ve GÃ¼venlik'),
-                subtitle: const Text('Davetler, durum bildirimleri ve yardÄ±m'),
-                trailing: const Icon(Icons.chevron_right),
+              elevation: 1,
+              color: Theme.of(context).colorScheme.surfaceContainerLow,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(18),
+                side: BorderSide(
+                  color: Theme.of(context).colorScheme.outline,
+                ),
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
                 onTap: () => Navigator.of(context).push(
                   MaterialPageRoute<void>(
                     builder: (_) => const CareCenterPage(),
                   ),
                 ),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 18,
+                  ),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 54,
+                        height: 54,
+                        decoration: BoxDecoration(
+                          color: Theme.of(context).colorScheme.primaryContainer,
+                          borderRadius: BorderRadius.circular(15),
+                        ),
+                        child: Icon(
+                          Icons.people_alt_outlined,
+                          size: 30,
+                          color: Theme.of(context).colorScheme.onPrimaryContainer,
+                        ),
+                      ),
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Yakınlar ve Güvenlik',
+                              style: TextStyle(
+                                fontSize: 17,
+                                fontWeight: FontWeight.w700,
+                                color: Theme.of(context).colorScheme.onSurface,
+                              ),
+                            ),
+                            const SizedBox(height: 5),
+                            Text(
+                              'Davetler, durum bildirimleri ve yardım talepleri',
+                              style: TextStyle(
+                                fontSize: 13,
+                                height: 1.3,
+                                color: Theme.of(context).colorScheme.onSurfaceVariant,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Icon(
+                        Icons.chevron_right_rounded,
+                        color: Theme.of(context).colorScheme.primary,
+                        size: 28,
+                      ),
+                    ],
+                  ),
+                ),
               ),
             ),
-            const SizedBox(height: 14),
-            const SizedBox(height: 32),
+            const SizedBox(height: 12),
+            if (!_account!.emailVerified) Card(child: ListTile(
+              leading: const Icon(Icons.mark_email_read_outlined),
+              title: const Text('E-postamı doğrula'),
+              subtitle: const Text('Şifre kurtarma için e-posta sahipliğini doğrulayın'),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () async {
+                try {
+                  await AccountService().sendVerification(_account!.email);
+                  if (!context.mounted) return;
+                  await Navigator.push(context,MaterialPageRoute<void>(
+                    builder: (_) => EmailCodePage(email:_account!.email,reset:false)));
+                  if (mounted) setState(_load);
+                } catch (_) {
+                  if (context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text('E-posta kodu gönderilemedi. E-posta servisini kontrol edin.')));
+                  }
+                }
+              },
+            )),
+            const SizedBox(height: 12),
+            Card(child: ListTile(
+              leading: const Icon(Icons.security_outlined),
+              title: const Text('Hesap ve Güvenlik'),
+              subtitle: const Text('Şifre değiştir, hesabı sil'),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => Navigator.push(context,MaterialPageRoute<void>(
+                builder: (_) => AccountSecurityPage(onLoggedOut: widget.onLogout))),
+            )),
+            const SizedBox(height: 26),
 
             InputDecorator(
               decoration: const InputDecoration(
@@ -262,8 +393,8 @@ class _ProfilePageState extends State<ProfilePage> {
 
             const SizedBox(height: 24),
 
-            SizedBox(
-              height: 52,
+            ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 52),
               child: FilledButton.icon(
                 onPressed: _isSaving ? null : _save,
                 icon: _isSaving
@@ -281,8 +412,8 @@ class _ProfilePageState extends State<ProfilePage> {
 
             const SizedBox(height: 14),
 
-            SizedBox(
-              height: 52,
+            ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 52),
               child: OutlinedButton.icon(
                 onPressed: _logout,
                 icon: const Icon(Icons.logout),

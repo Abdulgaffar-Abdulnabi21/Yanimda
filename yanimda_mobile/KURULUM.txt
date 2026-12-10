@@ -1,0 +1,13 @@
+Yanımda - Uygulama İkonu Kurulumu
+
+1) ZIP içindeki assets/icon klasörünü Flutter proje köküne kopyalayın.
+2) flutter_launcher_icons.yaml dosyasını proje köküne kopyalayın.
+3) PowerShell projenin kökünde:
+   flutter pub add --dev flutter_launcher_icons
+   dart run flutter_launcher_icons
+   flutter analyze
+   flutter build apk --release --dart-define=API_BASE_URL=https://yanimda-api-production-89aa09b6.up.railway.app
+4) Yeni APK'yı gerçek telefona kurup uygulama ikonunu kontrol edin.
+
+İkonu proje dosyalarına otomatik olarak uygulamadık; bunlar dağıtıma hazır kaynak dosyalarıdır.
+AndroidManifest.xml dosyası mevcut @mipmap/ic_launcher değerini kullanmaya devam edebilir.

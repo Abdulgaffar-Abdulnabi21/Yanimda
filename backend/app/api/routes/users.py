@@ -4,6 +4,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.security import hash_password
+from app.api.routes.account import issue_registration_code
 from app.db.session import get_db
 from app.models.user import User
 from app.schemas.user import UserCreate, UserRead
@@ -40,6 +41,7 @@ def register_user(
         full_name=user_data.full_name.strip(),
         email=email,
         password_hash=hash_password(user_data.password),
+        email_verification_required=True,
     )
 
     db.add(user)
@@ -53,5 +55,11 @@ def register_user(
             detail="Bu e-posta adresi zaten kullanılıyor.",
         ) from None
     db.refresh(user)
-
+    try:
+        issue_registration_code(db,user)
+    except HTTPException:
+        # Roll back newly created account if email could not be sent.
+        db.delete(user)
+        db.commit()
+        raise
     return user

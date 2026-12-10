@@ -110,11 +110,12 @@ class _WellnessTodaySummaryState extends State<WellnessTodaySummary> {
                       const SizedBox(height: 12),
                       const Row(
                         children: [
-                          Text(
-                            'Kayıtları görüntüle ve ekle',
-                            style: TextStyle(fontSize: 16),
+                          Expanded(
+                            child: Text(
+                              'Kayıtları görüntüle ve ekle',
+                              style: TextStyle(fontSize: 16),
+                            ),
                           ),
-                          Spacer(),
                           Icon(Icons.chevron_right),
                         ],
                       ),

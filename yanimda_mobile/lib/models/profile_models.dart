@@ -3,6 +3,7 @@ class UserAccount {
   final String fullName;
   final String email;
   final bool isActive;
+  final bool emailVerified;
   final DateTime createdAt;
   final DateTime updatedAt;
 
@@ -11,6 +12,7 @@ class UserAccount {
     required this.fullName,
     required this.email,
     required this.isActive,
+    required this.emailVerified,
     required this.createdAt,
     required this.updatedAt,
   });
@@ -21,6 +23,7 @@ class UserAccount {
       fullName: json['full_name'] as String,
       email: json['email'] as String,
       isActive: json['is_active'] as bool,
+      emailVerified: json['email_verified_at'] != null,
       createdAt: DateTime.parse(json['created_at'] as String),
       updatedAt: DateTime.parse(json['updated_at'] as String),
     );

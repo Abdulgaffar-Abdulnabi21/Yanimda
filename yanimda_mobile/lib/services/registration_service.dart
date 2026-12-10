@@ -1,7 +1,6 @@
 import 'package:dio/dio.dart';
 
 import 'api_client.dart';
-import 'auth_service.dart';
 
 class RegistrationException implements Exception {
   const RegistrationException(this.message);
@@ -21,7 +20,7 @@ class RegistrationService {
     ),
   );
 
-  Future<void> registerAndLogin({
+  Future<void> register({
     required String fullName,
     required String email,
     required String password,
@@ -37,6 +36,8 @@ class RegistrationService {
           throw const RegistrationException(
             'Bu e-posta adresi zaten kayıtlı. Giriş Yap bölümünü kullanın.',
           );
+        case 503:
+          throw const RegistrationException('E-posta gönderim servisi henüz hazır değil. Yöneticiyle iletişime geçin.');
         case 422:
           throw const RegistrationException(
             'Kayıt bilgileri geçersiz. E-posta, ad-soyad ve şifreyi kontrol edin.',
@@ -48,14 +49,5 @@ class RegistrationService {
       }
     }
 
-    // Kaydı oluştuktan sonra mevcut JWT/token saklama akışını kullan.
-    try {
-      await AuthService().login(email: email, password: password);
-    } catch (_) {
-      throw const RegistrationException(
-        'Hesabınız oluşturuldu ancak otomatik giriş yapılamadı. '
-        'Giriş Yap ekranından e-posta ve şifrenizle giriş yapın.',
-      );
-    }
   }
 }

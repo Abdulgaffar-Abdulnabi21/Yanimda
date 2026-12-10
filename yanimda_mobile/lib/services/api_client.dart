@@ -35,21 +35,15 @@ class ApiClient {
       InterceptorsWrapper(
         onRequest: (options, handler) async {
           final accessToken = await _tokenStorage.getAccessToken();
-
           if (accessToken != null) {
             options.headers['Authorization'] = 'Bearer $accessToken';
           }
-
           handler.next(options);
         },
-
         onError: (error, handler) async {
           final request = error.requestOptions;
-
           final isUnauthorized = error.response?.statusCode == 401;
-
           final alreadyRetried = request.extra['retried'] == true;
-
           final isAuthEndpoint =
               request.path == '/auth/login' || request.path == '/auth/refresh';
 
@@ -58,7 +52,15 @@ class ApiClient {
             return;
           }
 
-          final refreshed = await _refreshSession();
+          bool refreshed;
+          try {
+            refreshed = await _refreshSession();
+          } on DioException catch (refreshError) {
+            // Keep credentials and surface the NETWORK failure instead of the
+            // original 401 when refresh could not reach the server.
+            handler.next(refreshError);
+            return;
+          }
 
           if (!refreshed) {
             handler.next(error);
@@ -66,19 +68,16 @@ class ApiClient {
           }
 
           final newAccessToken = await _tokenStorage.getAccessToken();
-
           if (newAccessToken == null) {
             handler.next(error);
             return;
           }
 
           request.headers['Authorization'] = 'Bearer $newAccessToken';
-
           request.extra['retried'] = true;
 
           try {
             final response = await dio.fetch(request);
-
             handler.resolve(response);
           } on DioException catch (retryError) {
             handler.next(retryError);
@@ -90,7 +89,6 @@ class ApiClient {
 
   Future<bool> _refreshSession() async {
     final refreshToken = await _tokenStorage.getRefreshToken();
-
     if (refreshToken == null) {
       await _tokenStorage.clearTokens();
       return false;
@@ -101,27 +99,28 @@ class ApiClient {
         '/auth/refresh',
         data: {'refresh_token': refreshToken},
       );
-
       final data = Map<String, dynamic>.from(response.data as Map);
-
       final accessToken = data['access_token'] as String?;
-
       final newRefreshToken = data['refresh_token'] as String?;
-
       if (accessToken == null || newRefreshToken == null) {
         await _tokenStorage.clearTokens();
         return false;
       }
 
+      // Refresh is NOT a new login: retain the previously verified user ID.
       await _tokenStorage.saveTokens(
         accessToken: accessToken,
         refreshToken: newRefreshToken,
       );
-
       return true;
-    } on DioException {
-      await _tokenStorage.clearTokens();
-      return false;
+    } on DioException catch (error) {
+      final status = error.response?.statusCode;
+      if (status == 400 || status == 401 || status == 403) {
+        await _tokenStorage.clearTokens();
+        return false;
+      }
+      // Timeout, airplane mode and server errors must not erase credentials.
+      rethrow;
     }
   }
 }

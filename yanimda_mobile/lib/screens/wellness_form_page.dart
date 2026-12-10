@@ -390,8 +390,8 @@ class _WellnessFormPageState extends State<WellnessFormPage> {
               _field(_note, 'Not (isteğe bağlı)', lines: 3, maxLength: 2000),
             ],
             const SizedBox(height: 18),
-            SizedBox(
-              height: 54,
+            ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 54),
               child: FilledButton(
                 onPressed: _saving ? null : _save,
                 child: _saving

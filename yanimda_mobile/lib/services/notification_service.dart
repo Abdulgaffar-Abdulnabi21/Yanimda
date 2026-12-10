@@ -5,7 +5,7 @@ import 'package:timezone/timezone.dart' as tz;
 
 import 'navigation_service.dart';
 
-enum ReminderChannel { medication, task, appointment }
+enum ReminderChannel { medication, task, appointment, water }
 
 class NotificationService {
   NotificationService._();
@@ -102,6 +102,12 @@ class NotificationService {
 
   NotificationDetails _details(ReminderChannel channel) {
     switch (channel) {
+      case ReminderChannel.water:
+        return const NotificationDetails(android: AndroidNotificationDetails(
+          'yanimda_water','Su Hatırlatmaları',
+          channelDescription: 'Kullanıcının seçtiği saatte su hatırlatmaları',
+          importance: Importance.defaultImportance,priority: Priority.defaultPriority,
+        ));
       case ReminderChannel.medication:
         return const NotificationDetails(
           android: AndroidNotificationDetails(
@@ -162,6 +168,31 @@ class NotificationService {
       androidScheduleMode: await _scheduleMode(),
       payload: payload,
     );
+  }
+
+  /// Cancel only medication/task/appointment notifications managed by
+  /// ReminderSyncService. Never erase independent daily check-in reminders.
+  Future<void> cancelManagedReminders() async {
+    await initialize();
+    final pending = await _plugin.pendingNotificationRequests();
+    for (final reminder in pending) {
+      final payload = reminder.payload ?? '';
+      if (payload.startsWith('medication|') ||
+          payload.startsWith('task|') ||
+          payload.startsWith('appointment|')) {
+        await _plugin.cancel(id: reminder.id);
+      }
+    }
+  }
+
+  Future<void> cancelWaterReminders() async {
+    await initialize();
+    final pending = await _plugin.pendingNotificationRequests();
+    for (final reminder in pending) {
+      if ((reminder.payload ?? '').startsWith('water|')) {
+        await _plugin.cancel(id: reminder.id);
+      }
+    }
   }
 
   Future<void> cancelAllPending() async {

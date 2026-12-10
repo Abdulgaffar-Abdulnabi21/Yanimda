@@ -15,6 +15,7 @@ class UserRead(BaseModel):
     full_name: str
     email: EmailStr
     is_active: bool
+    email_verified_at: datetime | None = None
     created_at: datetime
     updated_at: datetime
 

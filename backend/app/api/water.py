@@ -1,4 +1,4 @@
-from datetime import datetime, time, timedelta
+from datetime import date, datetime, time, timedelta
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
@@ -115,3 +115,37 @@ def delete_water_entry(
 
     db.delete(entry)
     db.commit()
+
+
+from pydantic import BaseModel, Field
+from fastapi import Query
+from sqlalchemy import func
+
+class WaterPreferences(BaseModel):
+    daily_goal_ml: int | None = Field(default=None, ge=200, le=6000)
+
+@router.get('/preferences', response_model=WaterPreferences)
+def get_water_preferences(current_user: User = Depends(get_current_user)):
+    return WaterPreferences(daily_goal_ml=current_user.water_daily_goal_ml)
+
+@router.put('/preferences', response_model=WaterPreferences)
+def set_water_preferences(payload: WaterPreferences, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
+    current_user.water_daily_goal_ml = payload.daily_goal_ml
+    db.commit()
+    return WaterPreferences(daily_goal_ml=current_user.water_daily_goal_ml)
+
+class WaterHistoryDay(BaseModel):
+    date: date
+    total_ml: int
+
+@router.get('/history', response_model=list[WaterHistoryDay])
+def get_water_history(days: int = Query(default=30,ge=1,le=90), db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
+    today = datetime.now(ISTANBUL).date()
+    start = datetime.combine(today-timedelta(days=days-1),time.min,tzinfo=ISTANBUL)
+    end = datetime.combine(today+timedelta(days=1),time.min,tzinfo=ISTANBUL)
+    entries = db.scalars(select(WaterEntry).where(WaterEntry.user_id==current_user.id,WaterEntry.logged_at>=start,WaterEntry.logged_at<end)).all()
+    totals = {}
+    for entry in entries:
+        day = entry.logged_at.astimezone(ISTANBUL).date()
+        totals[day] = totals.get(day,0) + entry.amount_ml
+    return [WaterHistoryDay(date=(today-timedelta(days=n)),total_ml=totals.get(today-timedelta(days=n),0)) for n in range(days)]

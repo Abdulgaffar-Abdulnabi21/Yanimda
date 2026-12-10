@@ -170,6 +170,7 @@ class _WellnessPageState extends State<WellnessPage>
                 ],
               ),
               trailing: PopupMenuButton<String>(
+                tooltip: 'Sağlık kaydı seçenekleri',
                 onSelected: (action) {
                   if (action == 'edit') _edit(kind, entry);
                   if (action == 'delete') _delete(kind, entry);

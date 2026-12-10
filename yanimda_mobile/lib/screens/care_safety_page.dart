@@ -251,25 +251,38 @@ class _CareSafetyPageState extends State<CareSafetyPage> {
   }
 
   Future<void> _saveReminder({bool? enabled, TimeOfDay? time}) async {
-    final newEnabled = enabled ?? _reminderEnabled;
-    final newTime = time ?? _reminderTime;
-    await _action(
-      () async {
-        if (newEnabled) {
-          await NotificationService.instance.requestNotificationPermission();
+  final newEnabled = enabled ?? _reminderEnabled;
+  final newTime = time ?? _reminderTime;
+
+  await _action(
+    () async {
+      if (newEnabled) {
+        await NotificationService.instance.initialize();
+
+        final allowed = await NotificationService.instance
+            .requestNotificationPermission();
+
+        if (!allowed) {
+          throw StateError(
+            'Bildirim izni verilmedi. '
+            'Telefon ayarlarından Yanımda bildirimlerini açın.',
+          );
         }
-        await _service.updateReminder(
-          enabled: newEnabled,
-          hour: newTime.hour,
-          minute: newTime.minute,
-        );
-        await CareCheckinReminderService.instance.syncFromServer();
-      },
-      newEnabled
-          ? 'Günlük hatırlatma ayarı kaydedildi. Bildirim izinlerini kontrol edin.'
-          : 'Günlük hatırlatma kapatıldı.',
-    );
-  }
+      }
+
+      await _service.updateReminder(
+        enabled: newEnabled,
+        hour: newTime.hour,
+        minute: newTime.minute,
+      );
+
+      await CareCheckinReminderService.instance.syncFromServer();
+    },
+    newEnabled
+        ? 'Günlük hatırlatma ayarı kaydedildi.'
+        : 'Günlük hatırlatma kapatıldı.',
+  );
+}
 
   Future<void> _pickReminderTime() async {
     final value = await showTimePicker(
@@ -287,10 +300,33 @@ class _CareSafetyPageState extends State<CareSafetyPage> {
       builder: (context) => const _SosCountdownDialog(),
     );
     if (accepted != true || !mounted) return;
-    await _action(
-      () => _care.requestHelp('sos'),
-      'SOS kaydı uygulamada oluşturuldu. Arama/SMS/push gönderilmedi.',
-    );
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      await _care.requestHelp('sos');
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'SOS kaydı uygulamada oluşturuldu. Arama, SMS veya anlık '
+            'bildirim gönderilmedi.',
+          ),
+        ),
+      );
+      await _load();
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'SOS kaydı sunucuya gönderilemedi. Yakınlarınıza bildirim '
+            'ulaştığını varsaymayın. Acil durumdaysanız 112’yi arayın.',
+          ),
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
   }
 
   Widget _title(String value, IconData icon) => Padding(
@@ -315,6 +351,7 @@ class _CareSafetyPageState extends State<CareSafetyPage> {
     // Dialer access must stay available even when the backend is offline.
     floatingActionButton: FloatingActionButton.extended(
       heroTag: 'care_emergency_112',
+      tooltip: '112 arama ekranını aç. Telefon araması otomatik başlatılmaz.', 
       onPressed: () => _openDialer('112'),
       icon: const Icon(Icons.call_outlined),
       label: const Text('112 Arama'),
@@ -347,7 +384,7 @@ class _CareSafetyPageState extends State<CareSafetyPage> {
               padding: const EdgeInsets.all(16),
               children: [
                 Card(
-                  color: Colors.red.shade50,
+                  color: Theme.of(context).colorScheme.errorContainer,
                   child: const Padding(
                     padding: EdgeInsets.all(16),
                     child: Text(
@@ -359,8 +396,8 @@ class _CareSafetyPageState extends State<CareSafetyPage> {
                   ),
                 ),
                 const SizedBox(height: 12),
-                SizedBox(
-                  height: 60,
+                ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 60),
                   child: FilledButton.icon(
                     style: FilledButton.styleFrom(
                       backgroundColor: Colors.red.shade800,
@@ -374,8 +411,8 @@ class _CareSafetyPageState extends State<CareSafetyPage> {
                   ),
                 ),
                 const SizedBox(height: 10),
-                SizedBox(
-                  height: 54,
+                ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 54),
                   child: OutlinedButton.icon(
                     icon: const Icon(Icons.notification_important_outlined),
                     onPressed: _busy ? null : _createSosRecord,
@@ -414,6 +451,7 @@ class _CareSafetyPageState extends State<CareSafetyPage> {
                         '${person['relation'] ?? 'Yakın'} · ${person['phone']}',
                       ),
                       trailing: PopupMenuButton<String>(
+                tooltip: 'Acil durum kişisi seçenekleri',
                         onSelected: (value) {
                           if (value == 'edit') {
                             _contactForm(current: person);

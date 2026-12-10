@@ -142,9 +142,11 @@ def update_medication_log_status(
             detail="İlaç kullanım kaydı bulunamadı.",
         )
 
+    if log.status != 'pending' and log_data.status != 'pending':
+        raise HTTPException(status_code=409,detail='Bu doz zaten işaretlendi. Önce geri alın.')
     log.status = log_data.status
     log.note = log_data.note
-    log.action_at = datetime.now(timezone.utc)
+    log.action_at = None if log_data.status == "pending" else datetime.now(timezone.utc)
 
     db.commit()
     db.refresh(log)

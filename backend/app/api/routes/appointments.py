@@ -1,4 +1,5 @@
 import uuid
+from datetime import datetime, timezone
 
 from fastapi import (
     APIRouter,
@@ -135,6 +136,11 @@ def update_appointment(
         exclude_unset=True
     )
 
+    if 'status' in update_data:
+        new_status = update_data['status']
+        effective_at = update_data.get('appointment_at') or appointment.appointment_at
+        if new_status in ('completed', 'not_attended') and effective_at > datetime.now(timezone.utc):
+            raise HTTPException(status_code=422,detail='Gelecek randevuya katılım durumu verilemez.')
     for field, value in update_data.items():
         setattr(
             appointment,

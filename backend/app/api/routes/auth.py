@@ -54,6 +54,9 @@ def login(
             detail="Kullanıcı hesabı aktif değil.",
         )
 
+    if user.email_verification_required and user.email_verified_at is None:
+        raise HTTPException(status_code=403,detail='E-posta adresinizi doğrulayın.')
+
     access_token = create_access_token(str(user.id), user.token_generation)
     refresh_token = create_refresh_token(str(user.id), user.token_generation)
 

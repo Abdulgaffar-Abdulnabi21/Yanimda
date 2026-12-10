@@ -266,6 +266,7 @@ class _AppointmentFormPageState extends State<AppointmentFormPage> {
                       icon: const Icon(Icons.calendar_month),
                     ),
                     IconButton(
+                      tooltip: 'Saat seç',
                       onPressed: _pickTime,
                       icon: const Icon(Icons.access_time),
                     ),
@@ -353,8 +354,8 @@ class _AppointmentFormPageState extends State<AppointmentFormPage> {
 
             const SizedBox(height: 24),
 
-            SizedBox(
-              height: 52,
+            ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 52),
               child: FilledButton(
                 onPressed: _isSaving ? null : _save,
                 child: _isSaving

@@ -86,6 +86,7 @@ class AppointmentUpdate(BaseModel):
     status: Literal[
         "scheduled",
         "completed",
+        "not_attended",
         "cancelled",
     ] | None = None
 

@@ -1,0 +1,6 @@
+flutter_launcher_icons:
+  android: true
+  ios: false
+  image_path: "assets/icon/yanimda_app_icon.png"
+  adaptive_icon_background: "#F3F9F6"
+  adaptive_icon_foreground: "assets/icon/yanimda_adaptive_foreground.png"

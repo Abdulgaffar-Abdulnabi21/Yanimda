@@ -109,6 +109,13 @@ class _MedicationFormPageState extends State<MedicationFormPage> {
       return;
     }
 
+    if (_startDate == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Başlangıç tarihini seçin.')),
+      );
+      return;
+    }
+
     if (_startDate != null &&
         _endDate != null &&
         _endDate!.isBefore(_startDate!)) {
@@ -179,8 +186,8 @@ class _MedicationFormPageState extends State<MedicationFormPage> {
                 border: OutlineInputBorder(),
               ),
               validator: (value) {
-                if (value == null || value.trim().isEmpty) {
-                  return 'İlaç adı zorunludur.';
+                if (value == null || value.trim().length < 2) {
+                  return 'İlaç adı en az 2 karakter olmalı.';
                 }
 
                 return null;
@@ -196,6 +203,8 @@ class _MedicationFormPageState extends State<MedicationFormPage> {
                 hintText: 'Örn. 1 tablet',
                 border: OutlineInputBorder(),
               ),
+              validator: (value) => (value == null || value.trim().length < 2)
+                  ? 'Doz bilgisini yazın (örn. 1 tablet).' : null,
             ),
 
             const SizedBox(height: 16),
@@ -221,6 +230,7 @@ class _MedicationFormPageState extends State<MedicationFormPage> {
                 children: [
                   if (_startDate != null)
                     IconButton(
+                      tooltip: 'Başlangıç tarihini temizle',
                       onPressed: () {
                         setState(() {
                           _startDate = null;
@@ -229,6 +239,7 @@ class _MedicationFormPageState extends State<MedicationFormPage> {
                       icon: const Icon(Icons.clear),
                     ),
                   IconButton(
+                    tooltip: 'Başlangıç tarihini seç',
                     onPressed: _pickStartDate,
                     icon: const Icon(Icons.calendar_month),
                   ),
@@ -245,6 +256,7 @@ class _MedicationFormPageState extends State<MedicationFormPage> {
                 children: [
                   if (_endDate != null)
                     IconButton(
+                      tooltip: 'Bitiş tarihini temizle',
                       onPressed: () {
                         setState(() {
                           _endDate = null;
@@ -253,6 +265,7 @@ class _MedicationFormPageState extends State<MedicationFormPage> {
                       icon: const Icon(Icons.clear),
                     ),
                   IconButton(
+                    tooltip: 'Bitiş tarihini seç',
                     onPressed: _pickEndDate,
                     icon: const Icon(Icons.calendar_month),
                   ),
@@ -274,8 +287,8 @@ class _MedicationFormPageState extends State<MedicationFormPage> {
 
             const SizedBox(height: 24),
 
-            SizedBox(
-              height: 52,
+            ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 52),
               child: FilledButton(
                 onPressed: _isSaving ? null : _save,
                 child: _isSaving

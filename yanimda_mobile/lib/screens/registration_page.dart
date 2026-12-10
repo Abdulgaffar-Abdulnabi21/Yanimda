@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../services/registration_service.dart';
+import 'email_code_page.dart';
 
 /// Mevcut /users/register API'sine bağlanan kullanıcı kayıt sayfası.
 class RegistrationPage extends StatefulWidget {
@@ -43,15 +44,18 @@ class _RegistrationPageState extends State<RegistrationPage> {
     });
 
     try {
-      await _registrationService.registerAndLogin(
+      await _registrationService.register(
         fullName: _nameController.text.trim(),
         email: _emailController.text.trim().toLowerCase(),
         password: _passwordController.text,
       );
 
       if (!mounted) return;
-      Navigator.of(context).pop();
-      widget.onRegistrationSuccess();
+      final verified = await Navigator.push<bool>(context,
+        MaterialPageRoute<bool>(builder: (_) => EmailCodePage(
+          email: _emailController.text.trim().toLowerCase(),reset:false)));
+      if (!mounted) return;
+      if (verified == true) Navigator.of(context).pop();
     } on RegistrationException catch (error) {
       if (!mounted) return;
       setState(() => _errorMessage = error.message);
@@ -95,7 +99,7 @@ class _RegistrationPageState extends State<RegistrationPage> {
                     ),
                     const SizedBox(height: 8),
                     const Text(
-                      'Kendi hesabınızı oluşturun; daha sonra aynı e-posta ve şifreyle giriş yapabilirsiniz.',
+                      'Hesabınızı oluşturduktan sonra e-posta adresinizi doğrulayın; ardından giriş yapın.',
                       textAlign: TextAlign.center,
                     ),
                     const SizedBox(height: 24),

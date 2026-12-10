@@ -110,6 +110,14 @@ def update_medication(
     for field, value in update_data.items():
         setattr(medication, field, value)
 
+    if medication.name is None or len(medication.name.strip()) < 2:
+        raise HTTPException(status_code=422,detail='İlaç adı en az iki karakter olmalı.')
+    if medication.dosage is None or len(medication.dosage.strip()) < 2:
+        raise HTTPException(status_code=422,detail='Doz bilgisi en az iki karakter olmalı.')
+    if medication.start_date is None:
+        raise HTTPException(status_code=422,detail='Başlangıç tarihi zorunludur.')
+    if medication.start_date and medication.end_date and medication.end_date < medication.start_date:
+        raise HTTPException(status_code=422,detail='Bitiş tarihi başlangıçtan önce olamaz.')
     db.commit()
     db.refresh(medication)
 

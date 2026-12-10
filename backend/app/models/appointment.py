@@ -20,7 +20,7 @@ class Appointment(Base):
 
     __table_args__ = (
         CheckConstraint(
-            "status IN ('scheduled', 'completed', 'cancelled')",
+            "status IN ('scheduled', 'completed', 'not_attended', 'cancelled')",
             name="ck_appointments_status",
         ),
         CheckConstraint(

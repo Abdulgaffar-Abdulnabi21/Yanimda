@@ -228,6 +228,12 @@ def set_today_medication_action(
         )
     )
 
+    if log is not None and log.status != 'pending' and action_data.status != 'pending':
+        raise HTTPException(status_code=409, detail='Bu doz zaten işaretlendi. Önce geri alın.')
+
+    if log is None and action_data.status == 'pending':
+        raise HTTPException(status_code=409, detail='Geri alınacak ilaç kaydı bulunamadı.')
+
     if log is None:
         log = MedicationLog(
             user_id=current_user.id,
@@ -243,7 +249,7 @@ def set_today_medication_action(
 
     else:
         log.status = action_data.status
-        log.action_at = datetime.now(timezone.utc)
+        log.action_at = None if action_data.status == "pending" else datetime.now(timezone.utc)
         log.note = action_data.note
 
     try:

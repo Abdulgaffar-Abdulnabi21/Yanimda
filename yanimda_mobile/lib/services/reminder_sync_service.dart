@@ -1,4 +1,5 @@
 import 'care_checkin_reminder_service.dart';
+import 'water_reminder_service.dart';
 
 import 'package:timezone/timezone.dart' as tz;
 
@@ -8,6 +9,23 @@ import '../models/task_models.dart';
 import 'api_client.dart';
 import 'notification_service.dart';
 import 'reminder_preferences.dart';
+
+/// Data obtained and parsed before modifying any existing phone alarms.
+class _ReminderSourceData {
+  const _ReminderSourceData({
+    this.medications = const <Medication>[],
+    this.medicationSchedules = const <String, List<MedicationSchedule>>{},
+    this.tasks = const <TaskItem>[],
+    this.doneToday = const <String>{},
+    this.appointments = const <Appointment>[],
+  });
+
+  final List<Medication> medications;
+  final Map<String, List<MedicationSchedule>> medicationSchedules;
+  final List<TaskItem> tasks;
+  final Set<String> doneToday;
+  final List<Appointment> appointments;
+}
 
 class ReminderSyncService {
   ReminderSyncService._();
@@ -25,97 +43,146 @@ class ReminderSyncService {
   int get lastScheduledCount => _lastScheduledCount;
 
   Future<int> syncAll() async {
-    if (_isSyncing) {
-      return _lastScheduledCount;
-    }
-
+    if (_isSyncing) return _lastScheduledCount;
     _isSyncing = true;
 
     try {
       await NotificationService.instance.initialize();
-
       final settings = await ReminderPreferences.load();
 
-      await NotificationService.instance.cancelAllPending();
+      // Prepare every required API response first. If any endpoint is down,
+      // keep the reminders already scheduled on this phone untouched.
+      _ReminderSourceData sources = const _ReminderSourceData();
+      if (settings.enabled) {
+        try {
+          sources = await _fetchReminderData(
+            medicationsEnabled: settings.medicationsEnabled,
+            tasksEnabled: settings.tasksEnabled,
+            appointmentsEnabled: settings.appointmentsEnabled,
+          );
+        } catch (_) {
+          return _lastScheduledCount;
+        }
+      }
 
+      // Do not cancel the independently configured daily 'İyiyim' reminder.
+      await NotificationService.instance.cancelManagedReminders();
       if (!settings.enabled) {
         _lastScheduledCount = 0;
         return 0;
       }
 
       var scheduled = 0;
-
       if (settings.medicationsEnabled) {
         try {
           scheduled += await _syncMedications(
+            sources: sources,
             remainingSlots: _maxScheduledNotifications - scheduled,
           );
         } catch (_) {
-          // Bir modüldeki hata diğer hatırlatmaların kurulmasını engellemez.
+          // Phone scheduling failures must not block other categories.
         }
       }
-
       if (settings.tasksEnabled && scheduled < _maxScheduledNotifications) {
         try {
           scheduled += await _syncTasks(
+            sources: sources,
             remainingSlots: _maxScheduledNotifications - scheduled,
           );
         } catch (_) {}
       }
-
       if (settings.appointmentsEnabled &&
           scheduled < _maxScheduledNotifications) {
         try {
           scheduled += await _syncAppointments(
+            sources: sources,
             remainingSlots: _maxScheduledNotifications - scheduled,
           );
         } catch (_) {}
       }
-
       _lastScheduledCount = scheduled;
-
       return scheduled;
     } finally {
+      try { await WaterReminderService.instance.sync(); } catch (_) {}
       try {
         await CareCheckinReminderService.instance.syncFromServer();
       } catch (_) {
-        // Do not block medication/task reminders if this request fails.
+        // A separate reminder; failure should not erase other phone alarms.
       }
       _isSyncing = false;
     }
   }
 
-  Future<int> _syncTasks({required int remainingSlots}) async {
+  Future<_ReminderSourceData> _fetchReminderData({
+    required bool medicationsEnabled,
+    required bool tasksEnabled,
+    required bool appointmentsEnabled,
+  }) async {
+    // Validate the session for a fully empty reminder selection too.
+    await _apiClient.dio.get('/auth/me');
+    List<Medication> medications = [];
+    final medicationSchedules = <String, List<MedicationSchedule>>{};
+    List<TaskItem> tasks = [];
+    final doneToday = <String>{};
+    List<Appointment> appointments = [];
+
+    if (medicationsEnabled) {
+      final response = await _apiClient.dio.get('/medications');
+      medications = (response.data as List)
+          .map((item) => Medication.fromJson(Map<String, dynamic>.from(item as Map)))
+          .toList();
+      for (final medication in medications.where((item) => item.isActive)) {
+        final schedulesResponse = await _apiClient.dio.get(
+          '/medications/${medication.id}/schedules',
+        );
+        final schedules = (schedulesResponse.data as List)
+            .map((item) => MedicationSchedule.fromJson(
+                Map<String, dynamic>.from(item as Map)))
+            .toList();
+        if (schedules.any((item) => item.medicationId != medication.id)) {
+          throw StateError('İlaç hatırlatma saatleri kimlikleri uyuşmuyor.');
+        }
+        medicationSchedules[medication.id] = schedules;
+      }
+    }
+    if (tasksEnabled) {
+      final response = await _apiClient.dio.get('/tasks');
+      tasks = (response.data as List)
+          .map((item) => TaskItem.fromJson(Map<String, dynamic>.from(item as Map)))
+          .toList();
+      final todayResponse = await _apiClient.dio.get('/tasks/today');
+      final todayTasks = (todayResponse.data as List)
+          .map((item) => TodayTask.fromJson(Map<String, dynamic>.from(item as Map)))
+          .toList();
+      for (final task in todayTasks) {
+        if (task.status != 'pending') doneToday.add(task.taskId);
+      }
+    }
+    if (appointmentsEnabled) {
+      final response = await _apiClient.dio.get('/appointments');
+      appointments = (response.data as List)
+          .map((item) => Appointment.fromJson(Map<String, dynamic>.from(item as Map)))
+          .toList();
+    }
+    return _ReminderSourceData(
+      medications: medications,
+      medicationSchedules: medicationSchedules,
+      tasks: tasks,
+      doneToday: doneToday,
+      appointments: appointments,
+    );
+  }
+
+  Future<int> _syncTasks({
+    required _ReminderSourceData sources,
+    required int remainingSlots,
+  }) async {
     if (remainingSlots <= 0) {
       return 0;
     }
 
-    final response = await _apiClient.dio.get('/tasks');
-
-    final tasks = (response.data as List)
-        .map(
-          (item) => TaskItem.fromJson(Map<String, dynamic>.from(item as Map)),
-        )
-        .toList();
-
-    final doneToday = <String>{};
-
-    try {
-      final todayResponse = await _apiClient.dio.get('/tasks/today');
-
-      final todayTasks = (todayResponse.data as List)
-          .map(
-            (item) =>
-                TodayTask.fromJson(Map<String, dynamic>.from(item as Map)),
-          )
-          .toList();
-
-      for (final task in todayTasks) {
-        if (task.status != 'pending') {
-          doneToday.add(task.taskId);
-        }
-      }
-    } catch (_) {}
+    final tasks = sources.tasks;
+    final doneToday = sources.doneToday;
 
     final now = tz.TZDateTime.now(tz.local);
     final today = DateTime(now.year, now.month, now.day);
@@ -175,18 +242,15 @@ class ReminderSyncService {
     return count;
   }
 
-  Future<int> _syncMedications({required int remainingSlots}) async {
+  Future<int> _syncMedications({
+    required _ReminderSourceData sources,
+    required int remainingSlots,
+  }) async {
     if (remainingSlots <= 0) {
       return 0;
     }
 
-    final response = await _apiClient.dio.get('/medications');
-
-    final medications = (response.data as List)
-        .map(
-          (item) => Medication.fromJson(Map<String, dynamic>.from(item as Map)),
-        )
-        .toList();
+    final medications = sources.medications;
 
     final now = tz.TZDateTime.now(tz.local);
     final today = DateTime(now.year, now.month, now.day);
@@ -202,17 +266,7 @@ class ReminderSyncService {
         continue;
       }
 
-      final scheduleResponse = await _apiClient.dio.get(
-        '/medications/${medication.id}/schedules',
-      );
-
-      final schedules = (scheduleResponse.data as List)
-          .map(
-            (item) => MedicationSchedule.fromJson(
-              Map<String, dynamic>.from(item as Map),
-            ),
-          )
-          .toList();
+      final schedules = sources.medicationSchedules[medication.id] ?? [];
 
       for (final schedule in schedules) {
         if (count >= remainingSlots) {
@@ -270,19 +324,15 @@ class ReminderSyncService {
     return count;
   }
 
-  Future<int> _syncAppointments({required int remainingSlots}) async {
+  Future<int> _syncAppointments({
+    required _ReminderSourceData sources,
+    required int remainingSlots,
+  }) async {
     if (remainingSlots <= 0) {
       return 0;
     }
 
-    final response = await _apiClient.dio.get('/appointments');
-
-    final appointments = (response.data as List)
-        .map(
-          (item) =>
-              Appointment.fromJson(Map<String, dynamic>.from(item as Map)),
-        )
-        .toList();
+    final appointments = sources.appointments;
 
     final now = tz.TZDateTime.now(tz.local);
 

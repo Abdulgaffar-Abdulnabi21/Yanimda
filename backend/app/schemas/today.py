@@ -26,7 +26,7 @@ class TodayMedicationResponse(BaseModel):
 
 
 class TodayMedicationActionRequest(BaseModel):
-    status: Literal["taken", "skipped"]
+    status: Literal["taken", "skipped", "pending"]
 
     target_date: date | None = None
 

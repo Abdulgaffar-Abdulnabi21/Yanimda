@@ -261,6 +261,7 @@ class _TaskFormPageState extends State<TaskFormPage> {
                   children: [
                     if (_time != null)
                       IconButton(
+                        tooltip: 'Saati temizle',
                         onPressed: () {
                           setState(() {
                             _time = null;
@@ -269,6 +270,7 @@ class _TaskFormPageState extends State<TaskFormPage> {
                         icon: const Icon(Icons.clear),
                       ),
                     IconButton(
+                      tooltip: 'Saat seç',
                       onPressed: _pickTime,
                       icon: const Icon(Icons.access_time),
                     ),
@@ -317,6 +319,7 @@ class _TaskFormPageState extends State<TaskFormPage> {
               title: const Text('Başlangıç'),
               subtitle: Text(_dateText(_startDate)),
               trailing: IconButton(
+                tooltip: 'Başlangıç tarihini seç',
                 onPressed: _pickStartDate,
                 icon: const Icon(Icons.calendar_month),
               ),
@@ -327,6 +330,7 @@ class _TaskFormPageState extends State<TaskFormPage> {
               title: const Text('Bitiş'),
               subtitle: Text(_dateText(_endDate)),
               trailing: IconButton(
+                tooltip: 'Bitiş tarihini seç',
                 onPressed: _pickEndDate,
                 icon: const Icon(Icons.calendar_month),
               ),
@@ -346,8 +350,8 @@ class _TaskFormPageState extends State<TaskFormPage> {
 
             const SizedBox(height: 24),
 
-            SizedBox(
-              height: 52,
+            ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 52),
               child: FilledButton(
                 onPressed: _isSaving ? null : _save,
                 child: _isSaving

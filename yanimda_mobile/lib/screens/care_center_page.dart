@@ -350,8 +350,8 @@ class _CareCenterPageState extends State<CareCenterPage> {
             ),
           ),
         _heading('Durumumu bildir', Icons.favorite_outline),
-        SizedBox(
-          height: 54,
+        ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 54),
           child: FilledButton.icon(
             onPressed: _busy
                 ? null
@@ -388,8 +388,8 @@ class _CareCenterPageState extends State<CareCenterPage> {
           label: const Text('Beni arayın'),
         ),
         const SizedBox(height: 8),
-        SizedBox(
-          height: 56,
+        ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 56),
           child: FilledButton.icon(
             style: FilledButton.styleFrom(backgroundColor: Colors.red.shade700),
             onPressed: _busy ? null : _openSafetyPage,
@@ -397,17 +397,17 @@ class _CareCenterPageState extends State<CareCenterPage> {
             label: const Text('ACİL DURUM VE SOS'),
           ),
         ),
-        const Padding(
-          padding: EdgeInsets.only(top: 8),
+        Padding(
+          padding: const EdgeInsets.only(top: 8),
           child: Text(
             'Bu sürüm SOS olayını yalnızca uygulamaya kaydeder. '
             'Gerçek acil yardım çağrısı yerine geçmez.',
-            style: TextStyle(fontSize: 12),
+            style: Theme.of(context).textTheme.bodyMedium,
           ),
         ),
         _heading('Bağlı yakınlarım', Icons.people_outline),
-        SizedBox(
-          height: 50,
+        ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 50),
           child: OutlinedButton.icon(
             onPressed: _busy ? null : _createInvitation,
             icon: const Icon(Icons.person_add_alt),
@@ -427,6 +427,7 @@ class _CareCenterPageState extends State<CareCenterPage> {
                 title: Text('${link['caregiver_name']}'),
                 subtitle: const Text('Paylaşım izinlerini siz belirlersiniz.'),
                 trailing: PopupMenuButton<String>(
+                tooltip: 'Yakın bağlantısı seçenekleri',
                   onSelected: (selected) {
                     if (selected == 'edit') {
                       _permissionEditor(link);
@@ -507,8 +508,8 @@ class _CareCenterPageState extends State<CareCenterPage> {
           'Bir yakının davet kodu varsa kendi hesabınızdan buraya girebilirsiniz.',
         ),
         const SizedBox(height: 12),
-        SizedBox(
-          height: 50,
+        ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 50),
           child: OutlinedButton.icon(
             onPressed: _busy ? null : _acceptInvitation,
             icon: const Icon(Icons.link),
@@ -557,11 +558,13 @@ class _CareCenterPageState extends State<CareCenterPage> {
           title: const Text('Yakınlar ve Güvenlik'),
           actions: [
             IconButton(
+              tooltip: 'Yenile',
               onPressed: _busy ? null : _reload,
               icon: const Icon(Icons.refresh),
             ),
           ],
           bottom: const TabBar(
+            isScrollable: true,
             tabs: [
               Tab(text: 'Benim durumum'),
               Tab(text: 'Yakın takibi'),

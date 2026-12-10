@@ -1,4 +1,5 @@
 from fastapi import FastAPI
+from app.api.routes.account import router as account_router
 from app.api.routes.care import router as care_router
 from app.api.routes.care_dashboard import router as care_dashboard_router
 from app.api.routes.care_safety import router as care_safety_router
@@ -27,6 +28,7 @@ app = FastAPI(
     description="Yanımda mobil uygulamasının backend servisi",
 )
 app.include_router(users_router)
+app.include_router(account_router)
 app.include_router(auth_router)
 app.include_router(water.router)
 app.include_router(profile_router)

@@ -40,6 +40,16 @@ class User(Base):
         Integer, nullable=False, default=0, server_default='0',
     )
 
+    email_verified_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True,
+    )
+    email_verification_required: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default='false',
+    )
+    water_daily_goal_ml: Mapped[int | None] = mapped_column(
+        Integer, nullable=True,
+    )
+
     is_active: Mapped[bool] = mapped_column(
         Boolean,
         default=True,
