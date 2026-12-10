@@ -351,7 +351,7 @@ class _CareSafetyPageState extends State<CareSafetyPage> {
     // Dialer access must stay available even when the backend is offline.
     floatingActionButton: FloatingActionButton.extended(
       heroTag: 'care_emergency_112',
-      tooltip: '112 arama ekranını aç. Telefon araması otomatik başlatılmaz.', 
+      tooltip: '112 arama ekranını aç. Telefon araması otomatik başlatılmaz.',
       onPressed: () => _openDialer('112'),
       icon: const Icon(Icons.call_outlined),
       label: const Text('112 Arama'),
