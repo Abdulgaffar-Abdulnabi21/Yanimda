@@ -1,7 +1,7 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import Boolean, DateTime, String, func
+from sqlalchemy import Boolean, DateTime, Integer, String, func
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -32,6 +32,12 @@ class User(Base):
     password_hash: Mapped[str] = mapped_column(
         String(255),
         nullable=False,
+    )
+
+    # Every successful server-side logout invalidates ALL devices' existing
+    # access and refresh tokens for this account. Legacy JWTs have version 0.
+    token_generation: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default='0',
     )
 
     is_active: Mapped[bool] = mapped_column(

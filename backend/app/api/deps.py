@@ -6,7 +6,7 @@ from jwt.exceptions import InvalidTokenError
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.core.security import decode_access_token
+from app.core.security import decode_access_token, get_token_generation
 from app.db.session import get_db
 from app.models.user import User
 
@@ -48,6 +48,16 @@ def get_current_user(
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Kullanıcı bulunamadı.",
+        )
+
+    # Access tokens must also be invalidated on explicit server-side logout.
+    try:
+        if get_token_generation(payload) != user.token_generation:
+            raise InvalidTokenError()
+    except InvalidTokenError:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Oturum sona ermiş. Tekrar giriş yapın.",
         )
 
     if not user.is_active:

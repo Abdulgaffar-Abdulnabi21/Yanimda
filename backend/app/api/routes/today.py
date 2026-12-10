@@ -4,6 +4,7 @@ from zoneinfo import ZoneInfo
 from app.models.appointment import Appointment
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user
@@ -245,7 +246,15 @@ def set_today_medication_action(
         log.action_at = datetime.now(timezone.utc)
         log.note = action_data.note
 
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError:
+        # Concurrent taps can race on the unique (schedule_id, scheduled_for).
+        db.rollback()
+        raise HTTPException(
+            status_code=409,
+            detail="İlaç kaydı eşzamanlı değişti. Listeyi yenileyip tekrar deneyin.",
+        ) from None
     db.refresh(log)
 
     return TodayMedicationItem(

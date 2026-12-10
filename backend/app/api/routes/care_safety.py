@@ -36,6 +36,23 @@ def _clear_primary(db: Session, owner_id: UUID) -> None:
     db.flush()
 
 
+def _next_contact(db: Session, owner_id: UUID, excluded_id: UUID) -> CareEmergencyContact | None:
+    """Pick a stable fallback after a primary contact is removed or demoted."""
+    return db.scalar(
+        select(CareEmergencyContact)
+        .where(
+            CareEmergencyContact.user_id == owner_id,
+            CareEmergencyContact.id != excluded_id,
+        )
+        .order_by(
+            CareEmergencyContact.priority,
+            CareEmergencyContact.created_at,
+            CareEmergencyContact.id,
+        )
+        .limit(1)
+    )
+
+
 @router.get('/contacts', response_model=list[EmergencyContactRead])
 def list_contacts(db: Session = Depends(get_db), user: User = Depends(get_current_user)):
     return db.scalars(select(CareEmergencyContact).where(
@@ -69,12 +86,21 @@ def add_contact(payload: EmergencyContactWrite,
 def edit_contact(contact_id: UUID, payload: EmergencyContactWrite,
                  db: Session = Depends(get_db), user: User = Depends(get_current_user)):
     row = _own_contact(db, user.id, contact_id)
+    was_primary = row.is_primary
     if payload.is_primary:
         _clear_primary(db, user.id)
     row.name = payload.name
     row.relation = payload.relation
     row.phone = payload.phone
     row.is_primary = payload.is_primary
+    if was_primary and not payload.is_primary:
+        db.flush()
+        replacement = _next_contact(db, user.id, row.id)
+        if replacement is None:
+            # Keep the only contact primary, rather than leaving none.
+            row.is_primary = True
+        else:
+            replacement.is_primary = True
     db.commit()
     db.refresh(row)
     return row
@@ -84,9 +110,14 @@ def edit_contact(contact_id: UUID, payload: EmergencyContactWrite,
 def delete_contact(contact_id: UUID, db: Session = Depends(get_db),
                    user: User = Depends(get_current_user)):
     row = _own_contact(db, user.id, contact_id)
+    was_primary = row.is_primary
     db.delete(row)
+    if was_primary:
+        db.flush()
+        replacement = _next_contact(db, user.id, row.id)
+        if replacement is not None:
+            replacement.is_primary = True
     db.commit()
-    # No automatic change of priority/primary needed. User can choose another.
     return Response(status_code=204)
 
 
