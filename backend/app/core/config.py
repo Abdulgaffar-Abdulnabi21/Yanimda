@@ -9,6 +9,10 @@ class Settings(BaseSettings):
     db_password: str
 
     # Outbound HTTPS email API for Railway Free/Trial/Hobby.
+    brevo_api_key: str | None = None
+    brevo_sender_email: str | None = None
+    brevo_sender_name: str | None = None
+
     resend_api_key: str | None = None
     resend_from_email: str | None = None
 
